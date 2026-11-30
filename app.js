@@ -1,4 +1,4 @@
-// v28 Sat Nov 21 23:05:17 CET 2026
+// v32 Sun Nov 29 19:29:15 CET 2026
 (function(){
 const{useState,useEffect,useCallback,useMemo,useRef}=React;
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -70,6 +70,37 @@ const CATS = [
   { id: "c-abbon", n: "Abbonamenti", i: "\u{1F504}", c: "#C77DFF" },
   { id: "c-altro", n: "Altro", i: "\u{1F4E6}", c: "#8E8E93" }
 ];
+const MACROS = [
+  { id: "casa", n: "Casa", i: "\u{1F3E0}", c: "#007AFF" },
+  { id: "cibo", n: "Cibo e bar", i: "\u{1F37D}\uFE0F", c: "#FF9500" },
+  { id: "viaggi", n: "Viaggi e vacanze", i: "\u2708\uFE0F", c: "#5AC8FA" },
+  { id: "auto", n: "Auto e moto", i: "\u{1F697}", c: "#FF3B30" },
+  { id: "svago", n: "Tempo libero e sport", i: "\u{1F3AE}", c: "#AF52DE" },
+  { id: "shopping", n: "Shopping e regali", i: "\u{1F6CD}\uFE0F", c: "#FF2D55" },
+  { id: "salute", n: "Salute", i: "\u{1F48A}", c: "#34C759" },
+  { id: "abbon", n: "Abbonamenti e assicurazioni", i: "\u{1F504}", c: "#C77DFF" },
+  { id: "altro", n: "Altro", i: "\u{1F4E6}", c: "#8E8E93" }
+];
+const MACRO_MAP = (() => {
+  const g = {
+    casa: ["c-affitto", "c-util", "c-gas", "c-internet", "c-tel", "ca3d61bf", "717m7uys", "wgy4uk9m", "vr5l89g6", "cp5m0l9x", "psibfmzg", "hshgyc85", "c-ass-casa", "c-ass-vita", "c-ass-furto"],
+    cibo: ["c-spesa", "c-rist", "c-caffe", "c-take", "3jmd4jpr"],
+    viaggi: ["c-hotel", "c-voli", "c-vacanze", "11e7u5eh", "sgz2u4ig", "c82gyq52"],
+    auto: ["c-auto", "c-benzina", "c-trp", "c-taxi", "c-ass-moto"],
+    svago: ["c-sport", "ue38v6vb", "5u73vzpx", "cjysjks3", "c-cinema", "vh7ffazg", "c-giochi", "c-libri", "04w4w3dy"],
+    shopping: ["c-abbigl", "c-elett", "5dvjntfg", "c-regali", "9rr617qq"],
+    salute: ["c-farm", "c-medico", "nxbdedzf"],
+    abbon: ["c-abbon", "c-stream", "c-ass"]
+  };
+  const m = {};
+  Object.keys(g).forEach((k) => g[k].forEach((id) => {
+    m[id] = k;
+  }));
+  return m;
+})();
+const macroOf = (c) => c && (c.m || MACRO_MAP[c.id]) || "altro";
+const isTripTag = (t) => !!t && /^viaggio/i.test(String(t).trim());
+const macroInfo = (id) => MACROS.find((x) => x.id === id) || MACROS[MACROS.length - 1];
 const KWDS = {
   "c-affitto": ["affitto", "mutuo", "condominio"],
   "c-internet": ["internet", "wifi", "fibra", "tim", "fastweb", "windtre"],
@@ -262,9 +293,9 @@ function TxRow({ tx, cats, onClick }) {
   const isI = tx.type === "entrata";
   return /* @__PURE__ */ React.createElement("div", { style: S.row, onClick: () => onClick(tx) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: cat.c + "22" } }, cat.i), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, tx.description, tx.auto && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 9, background: "rgba(0,122,255,.12)", color: "#007AFF", borderRadius: 4, padding: "1px 5px", marginLeft: 5 } }, "AUTO")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93", marginTop: 1 } }, fmtD(tx.date), " \xB7 ", cat.n, tx.tag ? /* @__PURE__ */ React.createElement("span", { style: { marginLeft: 5, background: "rgba(175,82,222,.12)", color: "#AF52DE", borderRadius: 6, padding: "1px 6px", fontSize: 10 } }, "\u{1F3F7}\uFE0F ", tx.tag) : "")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 700, flexShrink: 0, color: isI ? "#34C759" : "#FF3B30" } }, isI ? "+" : "\u2212", fmt(tx.amount)));
 }
-function TxSheet({ tx, cats, allTags, onSave, onDelete, onClose }) {
+function TxSheet({ tx, cats, allTags, defaultTag, onSave, onDelete, onClose }) {
   var _a, _b;
-  const [f, setF] = useState({ amount: ((_a = tx == null ? void 0 : tx.amount) == null ? void 0 : _a.toString()) || "", type: (tx == null ? void 0 : tx.type) || "uscita", categoryId: (tx == null ? void 0 : tx.categoryId) || ((_b = cats[0]) == null ? void 0 : _b.id) || "", date: (tx == null ? void 0 : tx.date) || todayStr(), paymentMethod: (tx == null ? void 0 : tx.paymentMethod) || "Carta", description: (tx == null ? void 0 : tx.description) || "", tag: (tx == null ? void 0 : tx.tag) || "" });
+  const [f, setF] = useState({ amount: ((_a = tx == null ? void 0 : tx.amount) == null ? void 0 : _a.toString()) || "", type: (tx == null ? void 0 : tx.type) || "uscita", categoryId: (tx == null ? void 0 : tx.categoryId) || ((_b = cats[0]) == null ? void 0 : _b.id) || "", date: (tx == null ? void 0 : tx.date) || todayStr(), paymentMethod: (tx == null ? void 0 : tx.paymentMethod) || "Carta", description: (tx == null ? void 0 : tx.description) || "", tag: tx ? tx.tag || "" : defaultTag || "" });
   const [cs, setCs] = useState("");
   const [sug, setSug] = useState(null);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
@@ -296,7 +327,7 @@ function TxSheet({ tx, cats, allTags, onSave, onDelete, onClose }) {
       set("categoryId", c.id);
       setSug(null);
     }, style: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: "8px 4px", borderRadius: 12, border: `${isA ? "2px" : "1.5px"} solid ${isA ? c.c : "rgba(60,60,67,.12)"}`, background: isA ? c.c : "rgba(120,120,128,.1)", cursor: "pointer", textAlign: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20 } }, c.i), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, fontWeight: 700, color: isA ? "#fff" : "#8E8E93", lineHeight: 1.2 } }, c.n));
-  }))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Data"), /* @__PURE__ */ React.createElement(Inp, { type: "date", value: f.date, onChange: (e) => set("date", e.target.value) })), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Metodo"), /* @__PURE__ */ React.createElement("select", { style: { ...S.inp }, value: f.paymentMethod, onChange: (e) => set("paymentMethod", e.target.value) }, METODI.map((m) => /* @__PURE__ */ React.createElement("option", { key: m }, m)))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12, position: "relative" } }, /* @__PURE__ */ React.createElement(Lbl, null, "\u{1F3F7}\uFE0F Tag (opzionale)"), /* @__PURE__ */ React.createElement(
+  }))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Data"), /* @__PURE__ */ React.createElement(Inp, { type: "date", value: f.date, onChange: (e) => set("date", e.target.value) })), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Metodo"), /* @__PURE__ */ React.createElement("select", { style: { ...S.inp }, value: f.paymentMethod, onChange: (e) => set("paymentMethod", e.target.value) }, METODI.map((m) => /* @__PURE__ */ React.createElement("option", { key: m }, m)))), !tx && defaultTag && /* @__PURE__ */ React.createElement("div", { onClick: () => set("tag", f.tag === defaultTag ? "" : defaultTag), style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, padding: "10px 12px", borderRadius: 12, background: f.tag === defaultTag ? "rgba(0,122,255,.10)" : "#F2F2F7", border: f.tag === defaultTag ? "1px solid rgba(0,122,255,.35)" : "1px solid transparent", cursor: "pointer" } }, /* @__PURE__ */ React.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 700, color: "#1C1C1E" } }, "\u2708\uFE0F Spesa del viaggio"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, f.tag === defaultTag ? defaultTag : "Non conta nel viaggio (es. acquisto online)")), /* @__PURE__ */ React.createElement("div", { style: { width: 44, height: 26, borderRadius: 13, background: f.tag === defaultTag ? "#34C759" : "#C7C7CC", position: "relative", flexShrink: 0, marginLeft: 10, transition: ".2s" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", top: 2, left: f.tag === defaultTag ? 20 : 2, width: 22, height: 22, borderRadius: "50%", background: "#fff", transition: ".2s", boxShadow: "0 1px 3px rgba(0,0,0,.3)" } }))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12, position: "relative" } }, /* @__PURE__ */ React.createElement(Lbl, null, "\u{1F3F7}\uFE0F Tag (opzionale)"), /* @__PURE__ */ React.createElement(
     Inp,
     {
       type: "text",
@@ -637,6 +668,47 @@ function Rapporti({ txs, cats }) {
       return { ...cat, amt, pct: totE > 0 ? Math.round(amt / totE * 100) : 0 };
     }).sort((a, b) => b.amt - a.amt);
   }, [filtered, cats, totE]);
+  const [groupBy, setGroupBy] = useState("cat");
+  const [selFam, setSelFam] = useState(null);
+  const [selMacro, setSelMacro] = useState(null);
+  const byMacro = useMemo(() => {
+    const m = {};
+    filtered.filter((t) => t.type === "uscita").forEach((t) => {
+      const cat = cats.find((c) => c.id === t.categoryId) || CATS[CATS.length - 1];
+      const k = isTripTag(t.tag) ? "viaggi" : macroOf(cat);
+      if (!m[k]) m[k] = { ...macroInfo(k), amt: 0, byCat: {} };
+      m[k].amt += t.amount;
+      if (!m[k].byCat[cat.id]) m[k].byCat[cat.id] = { ...cat, amt: 0 };
+      m[k].byCat[cat.id].amt += t.amount;
+    });
+    return Object.values(m).map((x) => ({ ...x, cats: Object.values(x.byCat).sort((a, b) => b.amt - a.amt), pct: totE > 0 ? Math.round(x.amt / totE * 100) : 0 })).sort((a, b) => b.amt - a.amt);
+  }, [filtered, cats, totE]);
+  const macroView = byMacro.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "40px 16px", color: "#8E8E93" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 36, marginBottom: 8 } }, "\u{1F4CA}"), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, color: "#3C3C43" } }, "Nessun dato"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, marginTop: 4 } }, "Nessuna spesa per questo periodo")) : /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Per Macro \u2014 tocca per dettaglio"), /* @__PURE__ */ React.createElement("div", { style: S.group }, byMacro.map((mc) => {
+    const open = selMacro === mc.id;
+    return /* @__PURE__ */ React.createElement("div", { key: mc.id, style: { padding: "10px 14px", borderBottom: "0.5px solid rgba(60,60,67,.12)", cursor: "pointer" }, onClick: () => setSelMacro(open ? null : mc.id) }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 5 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, fontWeight: 600 } }, mc.i, " ", mc.n), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: mc.c, background: mc.c + "18", borderRadius: 6, padding: "1px 6px" } }, mc.pct, "%"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, fontWeight: 700 } }, fmt(mc.amt)), /* @__PURE__ */ React.createElement("span", { style: { color: "#AEAEB2", fontSize: 14, transition: ".2s", transform: open ? "rotate(90deg)" : "rotate(0deg)", display: "inline-block" } }, "\u203A"))), /* @__PURE__ */ React.createElement("div", { style: { background: "rgba(120,120,128,.16)", borderRadius: 3, height: 5, overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { width: `${mc.pct}%`, height: "100%", background: mc.c, borderRadius: 3 } })), open && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, borderTop: "0.5px solid rgba(60,60,67,.1)", paddingTop: 8 } }, mc.cats.map((c) => /* @__PURE__ */ React.createElement("div", { key: c.id, style: { display: "flex", justifyContent: "space-between", fontSize: 13, paddingBottom: 5 } }, /* @__PURE__ */ React.createElement("span", { style: { color: "#1C1C1E" } }, c.i, " ", c.n), /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 700 } }, fmt(c.amt))))));
+  })));
+  const famOf = (t) => t ? t.trim().split(/\s+/)[0] : "";
+  const byFam = useMemo(() => {
+    const m = {};
+    filtered.filter((t) => t.type === "uscita").forEach((t) => {
+      const f = famOf(t.tag) || "Senza tag";
+      if (!m[f]) m[f] = { name: f, amt: 0, tags: {}, cats: {} };
+      m[f].amt += t.amount;
+      const tg = t.tag || "\u2014";
+      m[f].tags[tg] = (m[f].tags[tg] || 0) + t.amount;
+      m[f].cats[t.categoryId] = (m[f].cats[t.categoryId] || 0) + t.amount;
+    });
+    return Object.values(m).map((f) => ({ ...f, pct: totE > 0 ? Math.round(f.amt / totE * 100) : 0 })).sort((a, b) => b.amt - a.amt);
+  }, [filtered, totE]);
+  const tagView = byFam.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "40px 16px", color: "#8E8E93" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 36, marginBottom: 8 } }, "\u{1F3F7}\uFE0F"), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, color: "#3C3C43" } }, "Nessun dato"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, marginTop: 4 } }, "Nessuna spesa per questo periodo")) : /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Per Tag \u2014 tocca per dettaglio"), /* @__PURE__ */ React.createElement("div", { style: S.group }, byFam.map((f) => {
+    const tagRows = Object.entries(f.tags).filter(([k]) => k !== "\u2014").sort((x, y) => y[1] - x[1]);
+    const catRows = Object.entries(f.cats).sort((x, y) => y[1] - x[1]);
+    const open = selFam === f.name;
+    return /* @__PURE__ */ React.createElement("div", { key: f.name, style: { padding: "10px 14px", borderBottom: "0.5px solid rgba(60,60,67,.12)", cursor: "pointer" }, onClick: () => setSelFam(open ? null : f.name) }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 5 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, fontWeight: 600 } }, f.name === "Senza tag" ? "\u25AB\uFE0F" : "\u{1F3F7}\uFE0F", " ", f.name), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: "#AF52DE", background: "#AF52DE18", borderRadius: 6, padding: "1px 6px" } }, f.pct, "%"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, fontWeight: 700 } }, fmt(f.amt)), /* @__PURE__ */ React.createElement("span", { style: { color: "#AEAEB2", fontSize: 14, transition: ".2s", transform: open ? "rotate(90deg)" : "rotate(0deg)", display: "inline-block" } }, "\u203A"))), /* @__PURE__ */ React.createElement("div", { style: { background: "rgba(120,120,128,.16)", borderRadius: 3, height: 5, overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { width: `${f.pct}%`, height: "100%", background: "#AF52DE", borderRadius: 3 } })), open && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, borderTop: "0.5px solid rgba(60,60,67,.1)", paddingTop: 8 } }, tagRows.length > 1 && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#8E8E93", marginBottom: 4 } }, "PER TAG"), tagRows.map(([k, v]) => /* @__PURE__ */ React.createElement("div", { key: k, style: { display: "flex", justifyContent: "space-between", fontSize: 13, paddingBottom: 5 } }, /* @__PURE__ */ React.createElement("span", { style: { color: "#1C1C1E" } }, "\u{1F3F7}\uFE0F ", k), /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 700 } }, fmt(v))))), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#8E8E93", margin: "6px 0 4px" } }, "PER CATEGORIA"), catRows.map(([id, v]) => {
+      const c = cats.find((x) => x.id === id) || CATS[CATS.length - 1];
+      return /* @__PURE__ */ React.createElement("div", { key: id, style: { display: "flex", justifyContent: "space-between", fontSize: 13, paddingBottom: 5 } }, /* @__PURE__ */ React.createElement("span", { style: { color: "#1C1C1E" } }, c.i, " ", c.n), /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 700 } }, fmt(v)));
+    })));
+  })));
   return /* @__PURE__ */ React.createElement("div", { style: S.scroll }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 4, padding: "0 14px 8px" } }, [["giorno", "Giorno"], ["settimana", "Sett."], ["mese", "Mese"], ["anno", "Anno"]].map(([v, l]) => /* @__PURE__ */ React.createElement(
     "button",
     {
@@ -664,7 +736,7 @@ function Rapporti({ txs, cats }) {
     "\u203A"
   )), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 7, padding: "0 14px 10px" } }, [["Entrate", fmt(totI), "#34C759"], ["Uscite", fmt(totE), "#FF3B30"], ["Saldo", fmt(totI - totE), totI - totE >= 0 ? "#34C759" : "#FF3B30"]].map(
     ([l, v, c]) => /* @__PURE__ */ React.createElement("div", { key: l, style: { background: "#fff", borderRadius: 10, padding: "10px 8px", textAlign: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "#8E8E93", fontWeight: 600 } }, l.toUpperCase()), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 800, color: c, marginTop: 3, wordBreak: "break-all" } }, v))
-  )), bycat.length > 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Per Categoria \u2014 tocca per dettaglio"), /* @__PURE__ */ React.createElement("div", { style: S.group }, bycat.map((c) => /* @__PURE__ */ React.createElement(
+  )), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 4, padding: "0 14px 10px" } }, [["cat", "Categoria"], ["macro", "Macro"], ["tag", "Tag"]].map(([v, l]) => /* @__PURE__ */ React.createElement("button", { key: v, onClick: () => setGroupBy(v), style: { flex: 1, padding: "8px 4px", borderRadius: 10, fontSize: 12, fontWeight: 700, border: "none", cursor: "pointer", background: groupBy === v ? "#1C1C1E" : "#fff", color: groupBy === v ? "#fff" : "#8E8E93" } }, l))), groupBy === "tag" ? tagView : groupBy === "macro" ? macroView : bycat.length > 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Per Categoria \u2014 tocca per dettaglio"), /* @__PURE__ */ React.createElement("div", { style: S.group }, bycat.map((c) => /* @__PURE__ */ React.createElement(
     "div",
     {
       key: c.id,
@@ -847,13 +919,13 @@ function Impostazioni({ account, cats, txs, recs, onCatSave, onCatDelete, onImpo
   ];
   const openCat = (c = null) => {
     setEditCat(c);
-    setForm(c ? { name: c.n, i: c.i, c: c.c } : { name: "", i: "\u{1F4E6}", c: "#007AFF" });
+    setForm(c ? { name: c.n, i: c.i, c: c.c, m: macroOf(c) } : { name: "", i: "\u{1F4E6}", c: "#007AFF", m: "altro" });
     setShowSheet(true);
   };
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
   const save = () => {
     if (!form.name.trim()) return alert("Inserisci un nome");
-    onCatSave({ id: (editCat == null ? void 0 : editCat.id) || uid(), n: form.name, i: form.i, c: form.c });
+    onCatSave({ id: (editCat == null ? void 0 : editCat.id) || uid(), n: form.name, i: form.i, c: form.c, m: form.m || "altro" });
     setShowSheet(false);
   };
   const exportExcel = () => {
@@ -960,10 +1032,10 @@ function Impostazioni({ account, cats, txs, recs, onCatSave, onCatDelete, onImpo
     };
     reader.readAsText(file, "UTF-8");
   };
-  return /* @__PURE__ */ React.createElement("div", { style: S.scroll }, account && account.hasSb && /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Account e sincronizzazione"), /* @__PURE__ */ React.createElement("div", { style: S.group }, /* @__PURE__ */ React.createElement("div", { style: { ...S.row, cursor: "default" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(0,122,255,.12)" } }, account.email ? "\u2601\uFE0F" : "\u{1F4F1}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, account.email || "Solo su questo dispositivo"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: account.state === "err" ? "#FF3B30" : "#8E8E93", marginTop: 1 } }, !account.email ? "Accedi per sincronizzare" : account.state === "sync" ? "Sincronizzazione\u2026" : account.state === "ok" ? "Sincronizzato \u2713" : account.state === "err" ? "Errore: " + (account.msg || "sconosciuto") : "")), account.email ? /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 12 } }, /* @__PURE__ */ React.createElement("button", { onClick: account.onSync, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Aggiorna"), /* @__PURE__ */ React.createElement("button", { onClick: account.onLogout, style: { background: "none", border: "none", color: "#FF3B30", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Esci")) : /* @__PURE__ */ React.createElement("button", { onClick: account.onLogin, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Accedi")))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Categorie (", cats.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: () => openCat(), style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), /* @__PURE__ */ React.createElement("div", { style: S.group }, cats.map((c) => /* @__PURE__ */ React.createElement("div", { key: c.id, style: S.row, onClick: () => openCat(c) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: c.c + "22" } }, c.i), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, fontSize: 14, fontWeight: 500, color: "#1C1C1E" } }, c.n), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"))))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Spese Fisse (", recs.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: onAddRec, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), recs.length === 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#8E8E93", padding: "0 3px 8px" } }, "Aggiungi affitto, bollette, abbonamenti..."), recs.length > 0 && /* @__PURE__ */ React.createElement("div", { style: S.group }, recs.map((r) => {
+  return /* @__PURE__ */ React.createElement("div", { style: S.scroll }, account && account.hasSb && /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Account e sincronizzazione"), /* @__PURE__ */ React.createElement("div", { style: S.group }, /* @__PURE__ */ React.createElement("div", { style: { ...S.row, cursor: "default" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(0,122,255,.12)" } }, account.email ? "\u2601\uFE0F" : "\u{1F4F1}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, account.email || "Solo su questo dispositivo"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: account.state === "err" ? "#FF3B30" : "#8E8E93", marginTop: 1 } }, !account.email ? "Accedi per sincronizzare" : account.state === "sync" ? "Sincronizzazione\u2026" : account.state === "ok" ? "Sincronizzato \u2713" : account.state === "err" ? "Errore: " + (account.msg || "sconosciuto") : "")), account.email ? /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 12 } }, /* @__PURE__ */ React.createElement("button", { onClick: account.onSync, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Aggiorna"), /* @__PURE__ */ React.createElement("button", { onClick: account.onLogout, style: { background: "none", border: "none", color: "#FF3B30", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Esci")) : /* @__PURE__ */ React.createElement("button", { onClick: account.onLogin, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Accedi")))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Categorie (", cats.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: () => openCat(), style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), /* @__PURE__ */ React.createElement("div", { style: S.group }, cats.map((c) => /* @__PURE__ */ React.createElement("div", { key: c.id, style: S.row, onClick: () => openCat(c) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: c.c + "22" } }, c.i), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 500, color: "#1C1C1E" } }, c.n), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93" } }, macroInfo(macroOf(c)).i, " ", macroInfo(macroOf(c)).n)), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"))))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Spese Fisse (", recs.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: onAddRec, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), recs.length === 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#8E8E93", padding: "0 3px 8px" } }, "Aggiungi affitto, bollette, abbonamenti..."), recs.length > 0 && /* @__PURE__ */ React.createElement("div", { style: S.group }, recs.map((r) => {
     const cat = cats.find((c) => c.id === r.categoryId) || CATS[CATS.length - 1];
     return /* @__PURE__ */ React.createElement("div", { key: r.id, style: { ...S.row, opacity: r.enabled ? 1 : 0.5 }, onClick: () => onEditRec(r) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: cat.c + "22" } }, cat.i), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, r.name), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93", marginTop: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, fontWeight: 700, borderRadius: 5, padding: "1px 6px", background: r.frequency === "mensile" ? "rgba(0,122,255,.12)" : "rgba(52,199,89,.12)", color: r.frequency === "mensile" ? "#007AFF" : "#34C759" } }, r.frequency), !r.enabled && /* @__PURE__ */ React.createElement("span", { style: { marginLeft: 5 } }, "\xB7 disabilitato"))), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 700, color: "#FF3B30", flexShrink: 0 } }, "\u2212", fmt(r.amount)), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16, marginLeft: 4 } }, "\u203A"));
-  }))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Esporta & Importa"), /* @__PURE__ */ React.createElement("div", { style: S.group }, /* @__PURE__ */ React.createElement("div", { style: S.row, onClick: exportExcel }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(52,199,89,.15)" } }, "\u{1F4CA}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, "Esporta CSV + Backup JSON"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#8E8E93", marginTop: 1 } }, txs.length, " transazioni \xB7 include categorie e fissi")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A")), /* @__PURE__ */ React.createElement("label", { style: { ...S.row, cursor: "pointer" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(0,122,255,.15)" } }, "\u{1F4E5}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, "Importa CSV o Backup JSON"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#8E8E93", marginTop: 1 } }, "CSV: transazioni \xB7 JSON: backup completo (categorie + fissi)")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"), /* @__PURE__ */ React.createElement("input", { type: "file", accept: ".csv,.txt,.json", style: { display: "none" }, onChange: handleImport })))), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "20px 0 8px", color: "#8E8E93", fontSize: 11 } }, "SuperADWallet \xB7 Dati salvati localmente"), showSheet && /* @__PURE__ */ React.createElement(Sheet, { title: editCat ? "Modifica" : "Nuova Categoria", onClose: () => setShowSheet(false), onSave: save }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14, background: "#F2F2F7", borderRadius: 10, padding: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { width: 38, height: 38, borderRadius: 9, background: form.c + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 } }, form.i), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 15 } }, form.name || "Categoria")), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Nome"), /* @__PURE__ */ React.createElement(Inp, { type: "text", placeholder: "Nome categoria", value: form.name, onChange: (e) => set("name", e.target.value) })), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Emoji"), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 5, marginTop: 6 } }, EMOJIS.map((em) => /* @__PURE__ */ React.createElement("button", { key: em, onClick: () => set("i", em), style: { width: 36, height: 36, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, cursor: "pointer", border: "none", background: form.i === em ? "rgba(0,122,255,.15)" : "rgba(120,120,128,.1)", outline: form.i === em ? "2px solid #007AFF" : "none" } }, em)))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Colore"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 7, marginTop: 6 } }, CAT_COLORS.map((col) => /* @__PURE__ */ React.createElement("div", { key: col, onClick: () => set("c", col), style: { width: 28, height: 28, borderRadius: "50%", background: col, cursor: "pointer", border: form.c === col ? "3px solid #1C1C1E" : "3px solid transparent" } })))), /* @__PURE__ */ React.createElement("button", { onClick: save, style: { ...S.btn, background: "#007AFF", color: "#fff" } }, editCat ? "Salva" : "Crea"), editCat && /* @__PURE__ */ React.createElement("button", { onClick: () => {
+  }))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Esporta & Importa"), /* @__PURE__ */ React.createElement("div", { style: S.group }, /* @__PURE__ */ React.createElement("div", { style: S.row, onClick: exportExcel }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(52,199,89,.15)" } }, "\u{1F4CA}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, "Esporta CSV + Backup JSON"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#8E8E93", marginTop: 1 } }, txs.length, " transazioni \xB7 include categorie e fissi")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A")), /* @__PURE__ */ React.createElement("label", { style: { ...S.row, cursor: "pointer" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(0,122,255,.15)" } }, "\u{1F4E5}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, "Importa CSV o Backup JSON"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#8E8E93", marginTop: 1 } }, "CSV: transazioni \xB7 JSON: backup completo (categorie + fissi)")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"), /* @__PURE__ */ React.createElement("input", { type: "file", accept: ".csv,.txt,.json", style: { display: "none" }, onChange: handleImport })))), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "20px 0 8px", color: "#8E8E93", fontSize: 11 } }, "SuperADWallet \xB7 Dati salvati localmente"), showSheet && /* @__PURE__ */ React.createElement(Sheet, { title: editCat ? "Modifica" : "Nuova Categoria", onClose: () => setShowSheet(false), onSave: save }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14, background: "#F2F2F7", borderRadius: 10, padding: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { width: 38, height: 38, borderRadius: 9, background: form.c + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 } }, form.i), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 15 } }, form.name || "Categoria")), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Nome"), /* @__PURE__ */ React.createElement(Inp, { type: "text", placeholder: "Nome categoria", value: form.name, onChange: (e) => set("name", e.target.value) })), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Emoji"), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 5, marginTop: 6 } }, EMOJIS.map((em) => /* @__PURE__ */ React.createElement("button", { key: em, onClick: () => set("i", em), style: { width: 36, height: 36, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, cursor: "pointer", border: "none", background: form.i === em ? "rgba(0,122,255,.15)" : "rgba(120,120,128,.1)", outline: form.i === em ? "2px solid #007AFF" : "none" } }, em)))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Colore"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 7, marginTop: 6 } }, CAT_COLORS.map((col) => /* @__PURE__ */ React.createElement("div", { key: col, onClick: () => set("c", col), style: { width: 28, height: 28, borderRadius: "50%", background: col, cursor: "pointer", border: form.c === col ? "3px solid #1C1C1E" : "3px solid transparent" } })))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Macro categoria"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 } }, MACROS.map((mc) => /* @__PURE__ */ React.createElement("button", { key: mc.id, onClick: () => set("m", mc.id), style: { padding: "6px 10px", borderRadius: 16, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: form.m === mc.id ? mc.c : "#F2F2F7", color: form.m === mc.id ? "#fff" : "#3C3C43" } }, mc.i, " ", mc.n)))), /* @__PURE__ */ React.createElement("button", { onClick: save, style: { ...S.btn, background: "#007AFF", color: "#fff" } }, editCat ? "Salva" : "Crea"), editCat && /* @__PURE__ */ React.createElement("button", { onClick: () => {
     onCatDelete(editCat.id);
     setShowSheet(false);
   }, style: { ...S.btn, background: "rgba(255,59,48,.1)", color: "#FF3B30", marginTop: 8 } }, "Elimina")));
@@ -1064,6 +1136,25 @@ function App() {
   const [showRec, setShowRec] = useState(false);
   const [editRec, setEditRec] = useState(null);
   const [showProfile, setShowProfile] = useState(false);
+  const [trip, setTrip] = useState(() => ld("sadw_trip", null));
+  const [showTrip, setShowTrip] = useState(false);
+  const [tripName, setTripName] = useState("");
+  const startTrip = () => {
+    let n = tripName.trim();
+    if (!n) return alert("Dai un nome al viaggio");
+    if (!/^viaggio/i.test(n)) n = "Viaggio " + n;
+    const t = { name: n, since: todayStr() };
+    setTrip(t);
+    sv("sadw_trip", t);
+    setShowTrip(false);
+    setTripName("");
+  };
+  const endTrip = () => {
+    if (window.confirm("Terminare il viaggio? Le nuove spese non avranno pi\xF9 il tag automatico.")) {
+      setTrip(null);
+      sv("sadw_trip", null);
+    }
+  };
   useEffect(() => {
     const migrate = (oldKey, newKey) => {
       try {
@@ -1289,6 +1380,59 @@ function App() {
       return out;
     });
   }, []);
+  useEffect(() => {
+    if (ld("sadw_ins_split_v1", false)) return;
+    if (sb && session === void 0) return;
+    if (sb && session && syncState !== "ok") return;
+    const NEW = [
+      { id: "c-ass-casa", n: "Assicurazione Casa", i: "\u{1F3E0}", c: "#5AC8FA", m: "casa" },
+      { id: "c-ass-moto", n: "Assicurazione Moto", i: "\u{1F3CD}\uFE0F", c: "#FF9500", m: "auto" },
+      { id: "c-ass-vita", n: "Assicurazione Vita", i: "\u{1F6E1}\uFE0F", c: "#34C759", m: "casa" },
+      { id: "c-ass-furto", n: "Assicurazione Furto", i: "\u{1F512}", c: "#FF3B30", m: "casa" }
+    ];
+    const target = (desc, catId) => {
+      if (catId !== "c-ass" && catId !== "c-auto") return null;
+      const d = (desc || "").toLowerCase();
+      if (!d.includes("assicuraz")) return null;
+      if (d.includes("moto")) return "c-ass-moto";
+      if (d.includes("furto")) return "c-ass-furto";
+      if (d.includes("vita")) return "c-ass-vita";
+      if (d.includes("casa")) return "c-ass-casa";
+      return null;
+    };
+    setCats((prev) => {
+      const out = [...prev];
+      NEW.forEach((n) => {
+        if (!out.find((x) => x.id === n.id)) out.push(n);
+      });
+      return out;
+    });
+    setTxs((prev) => {
+      let ch = false;
+      const u = prev.map((t) => {
+        const g = target(t.description, t.categoryId);
+        if (g) {
+          ch = true;
+          return { ...t, categoryId: g };
+        }
+        return t;
+      });
+      return ch ? u : prev;
+    });
+    setRecs((prev) => {
+      let ch = false;
+      const u = prev.map((r) => {
+        const g = target(r.name, r.categoryId);
+        if (g) {
+          ch = true;
+          return { ...r, categoryId: g };
+        }
+        return r;
+      });
+      return ch ? u : prev;
+    });
+    sv("sadw_ins_split_v1", true);
+  }, [syncState, session]);
   useEffect(() => sv("sadw_cats5", cats), [cats]);
   useEffect(() => sv("sadw_tx5", txs), [txs]);
   useEffect(() => sv("sadw_rec5", recs), [recs]);
@@ -1390,7 +1534,7 @@ function App() {
       sv("sadw_profile5", p);
     } }));
   }
-  return /* @__PURE__ */ React.createElement("div", { style: S.phone }, tab !== "dashboard" && /* @__PURE__ */ React.createElement("div", { style: { padding: "2px 16px 8px", background: "#F2F2F7", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, fontWeight: 900, color: "#1C1C1E" } }, titles[tab])), tab === "dashboard" && /* @__PURE__ */ React.createElement(Dashboard, { txs, cats, profile, onOpenTx: openTx, onEditProfile: () => setShowProfile(true) }), tab === "movimenti" && /* @__PURE__ */ React.createElement(Movimenti, { txs, cats, onOpenTx: openTx }), tab === "tags" && /* @__PURE__ */ React.createElement(Tags, { txs, cats, onRenameTag: (oldTag, newTag) => {
+  return /* @__PURE__ */ React.createElement("div", { style: S.phone }, trip && /* @__PURE__ */ React.createElement("div", { style: { margin: "6px 14px 6px", padding: "8px 12px", borderRadius: 12, background: "linear-gradient(135deg,#007AFF,#5AC8FA)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "\u2708\uFE0F In viaggio: ", trip.name), /* @__PURE__ */ React.createElement("button", { onClick: endTrip, style: { background: "rgba(255,255,255,.25)", border: "none", color: "#fff", fontSize: 12, fontWeight: 800, padding: "5px 10px", borderRadius: 8, cursor: "pointer", fontFamily: "inherit", flexShrink: 0, marginLeft: 8 } }, "Termina")), !trip && tab === "dashboard" && /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px 6px", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("button", { onClick: () => setShowTrip(true), style: { width: "100%", padding: "8px 12px", borderRadius: 12, border: "1px dashed rgba(0,122,255,.5)", background: "rgba(0,122,255,.06)", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "\u2708\uFE0F Sto partendo per un viaggio")), tab !== "dashboard" && /* @__PURE__ */ React.createElement("div", { style: { padding: "2px 16px 8px", background: "#F2F2F7", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, fontWeight: 900, color: "#1C1C1E" } }, titles[tab])), tab === "dashboard" && /* @__PURE__ */ React.createElement(Dashboard, { txs, cats, profile, onOpenTx: openTx, onEditProfile: () => setShowProfile(true) }), tab === "movimenti" && /* @__PURE__ */ React.createElement(Movimenti, { txs, cats, onOpenTx: openTx }), tab === "tags" && /* @__PURE__ */ React.createElement(Tags, { txs, cats, onRenameTag: (oldTag, newTag) => {
     setTxs((prev) => {
       const u = prev.map((t) => t.tag === oldTag ? { ...t, tag: newTag } : t);
       sv("sadw_tx5", u);
@@ -1415,10 +1559,10 @@ function App() {
   }, onSync: () => refreshFromCloud() } }), /* @__PURE__ */ React.createElement("button", { style: S.fab, onClick: () => {
     setEditTx(null);
     setShowTx(true);
-  } }, "+"), /* @__PURE__ */ React.createElement("nav", { style: S.nav }, NAV.map((n) => /* @__PURE__ */ React.createElement("button", { key: n.id, style: S.ni, onClick: () => setTab(n.id) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.niIcon, ...tab === n.id ? { background: "rgba(0,122,255,.12)" } : {} } }, n.i), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, fontWeight: 600, color: tab === n.id ? "#007AFF" : "#8E8E93" } }, n.l)))), showTx && /* @__PURE__ */ React.createElement(TxSheet, { tx: editTx, cats, allTags, onSave: saveTx, onDelete: delTx, onClose: () => {
+  } }, "+"), /* @__PURE__ */ React.createElement("nav", { style: S.nav }, NAV.map((n) => /* @__PURE__ */ React.createElement("button", { key: n.id, style: S.ni, onClick: () => setTab(n.id) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.niIcon, ...tab === n.id ? { background: "rgba(0,122,255,.12)" } : {} } }, n.i), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, fontWeight: 600, color: tab === n.id ? "#007AFF" : "#8E8E93" } }, n.l)))), showTx && /* @__PURE__ */ React.createElement(TxSheet, { tx: editTx, cats, allTags, defaultTag: trip ? trip.name : "", onSave: saveTx, onDelete: delTx, onClose: () => {
     setShowTx(false);
     setEditTx(null);
-  } }), showRec && /* @__PURE__ */ React.createElement(RecSheet, { rec: editRec, cats, onSave: saveRec, onDelete: delRec, onClose: () => {
+  } }), showTrip && /* @__PURE__ */ React.createElement(Sheet, { title: "Nuovo viaggio", onClose: () => setShowTrip(false), onSave: startTrip, saveLabel: "Inizia" }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#8E8E93", marginBottom: 12, lineHeight: 1.5 } }, "Finch\xE9 il viaggio \xE8 attivo, ogni nuova spesa riceve in automatico il tag del viaggio e viene contata nella macro Viaggi."), /* @__PURE__ */ React.createElement(Lbl, null, "Nome del viaggio"), /* @__PURE__ */ React.createElement(Inp, { type: "text", placeholder: "es. Valencia 2026", value: tripName, onChange: (e) => setTripName(e.target.value), autoFocus: true }), allTags.filter((t) => isTripTag(t)).length > 0 && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Oppure riprendi uno gi\xE0 usato"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 } }, allTags.filter((t) => isTripTag(t)).map((t) => /* @__PURE__ */ React.createElement("button", { key: t, onClick: () => setTripName(t), style: { padding: "6px 10px", borderRadius: 16, fontSize: 12, fontWeight: 700, border: "none", cursor: "pointer", background: "#F2F2F7", color: "#3C3C43" } }, "\u{1F3F7}\uFE0F ", t))))), showRec && /* @__PURE__ */ React.createElement(RecSheet, { rec: editRec, cats, onSave: saveRec, onDelete: delRec, onClose: () => {
     setShowRec(false);
     setEditRec(null);
   } }), showProfile && /* @__PURE__ */ React.createElement(Sheet, { title: "Profilo", onClose: () => setShowProfile(false), onSave: () => setShowProfile(false) }, /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "10px 0 20px" } }, /* @__PURE__ */ React.createElement("div", { style: { width: 70, height: 70, borderRadius: "50%", background: profile.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 36, margin: "0 auto 10px" } }, profile.emoji), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 20, color: "#1C1C1E" } }, profile.nome), /* @__PURE__ */ React.createElement("button", { onClick: () => {
