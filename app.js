@@ -1,4 +1,4 @@
-// v32 Sun Nov 29 19:29:15 CET 2026
+// v34 Mon Nov 30 13:19:38 CET 2026
 (function(){
 const{useState,useEffect,useCallback,useMemo,useRef}=React;
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -31,7 +31,7 @@ function sv(k, v) {
 const SB_URL = "https://assiuotoaplmuuhfzebm.supabase.co";
 const SB_KEY = "sb_publishable_NHZ1qamnq2dr_Ik117eayg_jMuEI-Zq";
 const sb = typeof window !== "undefined" && window.supabase ? window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
-const TABLES = { tx: "wallet_transactions", cat: "wallet_categories", rec: "wallet_recurrings" };
+const TABLES = { tx: "wallet_transactions", cat: "wallet_categories", rec: "wallet_recurrings", mac: "wallet_macros" };
 const KINDS = ["tx", "cat", "rec"];
 const CATS = [
   { id: "c-affitto", n: "Affitto/Mutuo", i: "\u{1F3E0}", c: "#007AFF" },
@@ -100,7 +100,8 @@ const MACRO_MAP = (() => {
 })();
 const macroOf = (c) => c && (c.m || MACRO_MAP[c.id]) || "altro";
 const isTripTag = (t) => !!t && /^viaggio/i.test(String(t).trim());
-const macroInfo = (id) => MACROS.find((x) => x.id === id) || MACROS[MACROS.length - 1];
+let CUR_MACROS = MACROS;
+const macroInfo = (id) => CUR_MACROS.find((x) => x.id === id) || { id: "altro", n: "Altro", i: "\u{1F4E6}", c: "#8E8E93" };
 const KWDS = {
   "c-affitto": ["affitto", "mutuo", "condominio"],
   "c-internet": ["internet", "wifi", "fibra", "tim", "fastweb", "windtre"],
@@ -675,7 +676,7 @@ function Rapporti({ txs, cats }) {
     const m = {};
     filtered.filter((t) => t.type === "uscita").forEach((t) => {
       const cat = cats.find((c) => c.id === t.categoryId) || CATS[CATS.length - 1];
-      const k = isTripTag(t.tag) ? "viaggi" : macroOf(cat);
+      const k = macroInfo(isTripTag(t.tag) ? "viaggi" : macroOf(cat)).id;
       if (!m[k]) m[k] = { ...macroInfo(k), amt: 0, byCat: {} };
       m[k].amt += t.amount;
       if (!m[k].byCat[cat.id]) m[k].byCat[cat.id] = { ...cat, amt: 0 };
@@ -748,9 +749,22 @@ function Rapporti({ txs, cats }) {
     selectedCat === c.id && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, borderTop: "0.5px solid rgba(60,60,67,.1)", paddingTop: 8 } }, filtered.filter((t) => t.type === "uscita" && t.categoryId === c.id).sort((a, b) => b.date.localeCompare(a.date)).map((tx) => /* @__PURE__ */ React.createElement("div", { key: tx.id, style: { display: "flex", alignItems: "center", gap: 8, paddingBottom: 8 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: "#1C1C1E", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, tx.description), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93" } }, fmtD(tx.date), tx.tag ? " \xB7 \u{1F3F7}\uFE0F " + tx.tag : "")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 700, color: "#FF3B30", flexShrink: 0 } }, "\u2212", fmt(tx.amount)))))
   )))) : /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "40px 16px", color: "#8E8E93" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 36, marginBottom: 8 } }, "\u{1F4CA}"), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, color: "#3C3C43" } }, "Nessun dato"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, marginTop: 4 } }, "Nessuna spesa per questo periodo")));
 }
-function Impostazioni({ account, cats, txs, recs, onCatSave, onCatDelete, onImport, onImportCats, onImportRecs, onAddRec, onEditRec }) {
+function Impostazioni({ account, macros, onMacroSave, onMacroDelete, cats, txs, recs, onCatSave, onCatDelete, onImport, onImportCats, onImportRecs, onAddRec, onEditRec }) {
   const [editCat, setEditCat] = useState(null);
   const [showSheet, setShowSheet] = useState(false);
+  const [showMacro, setShowMacro] = useState(false);
+  const [editMacro, setEditMacro] = useState(null);
+  const [mform, setMform] = useState({ n: "", i: "\u{1F4E6}", c: "#007AFF" });
+  const openMacro = (m = null) => {
+    setEditMacro(m);
+    setMform(m ? { n: m.n, i: m.i, c: m.c } : { n: "", i: "\u{1F4E6}", c: "#007AFF" });
+    setShowMacro(true);
+  };
+  const saveMacro = () => {
+    if (!mform.n.trim()) return alert("Inserisci un nome");
+    onMacroSave({ id: (editMacro == null ? void 0 : editMacro.id) || "m_" + uid(), n: mform.n.trim(), i: mform.i, c: mform.c });
+    setShowMacro(false);
+  };
   const [form, setForm] = useState({ name: "", i: "\u{1F4E6}", c: "#007AFF" });
   const EMOJIS = [
     // Casa & Utenze
@@ -1032,10 +1046,16 @@ function Impostazioni({ account, cats, txs, recs, onCatSave, onCatDelete, onImpo
     };
     reader.readAsText(file, "UTF-8");
   };
-  return /* @__PURE__ */ React.createElement("div", { style: S.scroll }, account && account.hasSb && /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Account e sincronizzazione"), /* @__PURE__ */ React.createElement("div", { style: S.group }, /* @__PURE__ */ React.createElement("div", { style: { ...S.row, cursor: "default" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(0,122,255,.12)" } }, account.email ? "\u2601\uFE0F" : "\u{1F4F1}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, account.email || "Solo su questo dispositivo"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: account.state === "err" ? "#FF3B30" : "#8E8E93", marginTop: 1 } }, !account.email ? "Accedi per sincronizzare" : account.state === "sync" ? "Sincronizzazione\u2026" : account.state === "ok" ? "Sincronizzato \u2713" : account.state === "err" ? "Errore: " + (account.msg || "sconosciuto") : "")), account.email ? /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 12 } }, /* @__PURE__ */ React.createElement("button", { onClick: account.onSync, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Aggiorna"), /* @__PURE__ */ React.createElement("button", { onClick: account.onLogout, style: { background: "none", border: "none", color: "#FF3B30", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Esci")) : /* @__PURE__ */ React.createElement("button", { onClick: account.onLogin, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Accedi")))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Categorie (", cats.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: () => openCat(), style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), /* @__PURE__ */ React.createElement("div", { style: S.group }, cats.map((c) => /* @__PURE__ */ React.createElement("div", { key: c.id, style: S.row, onClick: () => openCat(c) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: c.c + "22" } }, c.i), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 500, color: "#1C1C1E" } }, c.n), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93" } }, macroInfo(macroOf(c)).i, " ", macroInfo(macroOf(c)).n)), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"))))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Spese Fisse (", recs.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: onAddRec, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), recs.length === 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#8E8E93", padding: "0 3px 8px" } }, "Aggiungi affitto, bollette, abbonamenti..."), recs.length > 0 && /* @__PURE__ */ React.createElement("div", { style: S.group }, recs.map((r) => {
+  return /* @__PURE__ */ React.createElement("div", { style: S.scroll }, account && account.hasSb && /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Account e sincronizzazione"), /* @__PURE__ */ React.createElement("div", { style: S.group }, /* @__PURE__ */ React.createElement("div", { style: { ...S.row, cursor: "default" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(0,122,255,.12)" } }, account.email ? "\u2601\uFE0F" : "\u{1F4F1}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, account.email || "Solo su questo dispositivo"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: account.state === "err" ? "#FF3B30" : "#8E8E93", marginTop: 1 } }, !account.email ? "Accedi per sincronizzare" : account.state === "sync" ? "Sincronizzazione\u2026" : account.state === "ok" ? "Sincronizzato \u2713" : account.state === "err" ? "Errore: " + (account.msg || "sconosciuto") : "")), account.email ? /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 12 } }, /* @__PURE__ */ React.createElement("button", { onClick: account.onSync, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Aggiorna"), /* @__PURE__ */ React.createElement("button", { onClick: account.onLogout, style: { background: "none", border: "none", color: "#FF3B30", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Esci")) : /* @__PURE__ */ React.createElement("button", { onClick: account.onLogin, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Accedi")))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Categorie (", cats.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: () => openCat(), style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), /* @__PURE__ */ React.createElement("div", { style: S.group }, cats.map((c) => /* @__PURE__ */ React.createElement("div", { key: c.id, style: S.row, onClick: () => openCat(c) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: c.c + "22" } }, c.i), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 500, color: "#1C1C1E" } }, c.n), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93" } }, macroInfo(macroOf(c)).i, " ", macroInfo(macroOf(c)).n)), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"))))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Macro categorie (", macros.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: () => openMacro(), style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), /* @__PURE__ */ React.createElement("div", { style: S.group }, macros.map((m) => /* @__PURE__ */ React.createElement("div", { key: m.id, style: S.row, onClick: () => openMacro(m) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: m.c + "22" } }, m.i), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 500, color: "#1C1C1E" } }, m.n), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93" } }, cats.filter((c) => macroOf(c) === m.id).length, " categorie")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"))))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.sectionLabel, display: "flex", justifyContent: "space-between", alignItems: "center" } }, /* @__PURE__ */ React.createElement("span", null, "Spese Fisse (", recs.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: onAddRec, style: { background: "none", border: "none", color: "#007AFF", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "+ Nuova")), recs.length === 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#8E8E93", padding: "0 3px 8px" } }, "Aggiungi affitto, bollette, abbonamenti..."), recs.length > 0 && /* @__PURE__ */ React.createElement("div", { style: S.group }, recs.map((r) => {
     const cat = cats.find((c) => c.id === r.categoryId) || CATS[CATS.length - 1];
     return /* @__PURE__ */ React.createElement("div", { key: r.id, style: { ...S.row, opacity: r.enabled ? 1 : 0.5 }, onClick: () => onEditRec(r) }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: cat.c + "22" } }, cat.i), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, r.name), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#8E8E93", marginTop: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, fontWeight: 700, borderRadius: 5, padding: "1px 6px", background: r.frequency === "mensile" ? "rgba(0,122,255,.12)" : "rgba(52,199,89,.12)", color: r.frequency === "mensile" ? "#007AFF" : "#34C759" } }, r.frequency), !r.enabled && /* @__PURE__ */ React.createElement("span", { style: { marginLeft: 5 } }, "\xB7 disabilitato"))), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 700, color: "#FF3B30", flexShrink: 0 } }, "\u2212", fmt(r.amount)), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16, marginLeft: 4 } }, "\u203A"));
-  }))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Esporta & Importa"), /* @__PURE__ */ React.createElement("div", { style: S.group }, /* @__PURE__ */ React.createElement("div", { style: S.row, onClick: exportExcel }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(52,199,89,.15)" } }, "\u{1F4CA}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, "Esporta CSV + Backup JSON"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#8E8E93", marginTop: 1 } }, txs.length, " transazioni \xB7 include categorie e fissi")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A")), /* @__PURE__ */ React.createElement("label", { style: { ...S.row, cursor: "pointer" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(0,122,255,.15)" } }, "\u{1F4E5}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, "Importa CSV o Backup JSON"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#8E8E93", marginTop: 1 } }, "CSV: transazioni \xB7 JSON: backup completo (categorie + fissi)")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"), /* @__PURE__ */ React.createElement("input", { type: "file", accept: ".csv,.txt,.json", style: { display: "none" }, onChange: handleImport })))), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "20px 0 8px", color: "#8E8E93", fontSize: 11 } }, "SuperADWallet \xB7 Dati salvati localmente"), showSheet && /* @__PURE__ */ React.createElement(Sheet, { title: editCat ? "Modifica" : "Nuova Categoria", onClose: () => setShowSheet(false), onSave: save }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14, background: "#F2F2F7", borderRadius: 10, padding: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { width: 38, height: 38, borderRadius: 9, background: form.c + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 } }, form.i), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 15 } }, form.name || "Categoria")), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Nome"), /* @__PURE__ */ React.createElement(Inp, { type: "text", placeholder: "Nome categoria", value: form.name, onChange: (e) => set("name", e.target.value) })), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Emoji"), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 5, marginTop: 6 } }, EMOJIS.map((em) => /* @__PURE__ */ React.createElement("button", { key: em, onClick: () => set("i", em), style: { width: 36, height: 36, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, cursor: "pointer", border: "none", background: form.i === em ? "rgba(0,122,255,.15)" : "rgba(120,120,128,.1)", outline: form.i === em ? "2px solid #007AFF" : "none" } }, em)))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Colore"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 7, marginTop: 6 } }, CAT_COLORS.map((col) => /* @__PURE__ */ React.createElement("div", { key: col, onClick: () => set("c", col), style: { width: 28, height: 28, borderRadius: "50%", background: col, cursor: "pointer", border: form.c === col ? "3px solid #1C1C1E" : "3px solid transparent" } })))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Macro categoria"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 } }, MACROS.map((mc) => /* @__PURE__ */ React.createElement("button", { key: mc.id, onClick: () => set("m", mc.id), style: { padding: "6px 10px", borderRadius: 16, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: form.m === mc.id ? mc.c : "#F2F2F7", color: form.m === mc.id ? "#fff" : "#3C3C43" } }, mc.i, " ", mc.n)))), /* @__PURE__ */ React.createElement("button", { onClick: save, style: { ...S.btn, background: "#007AFF", color: "#fff" } }, editCat ? "Salva" : "Crea"), editCat && /* @__PURE__ */ React.createElement("button", { onClick: () => {
+  }))), /* @__PURE__ */ React.createElement("div", { style: { padding: "0 14px" } }, /* @__PURE__ */ React.createElement("div", { style: S.sectionLabel }, "Esporta & Importa"), /* @__PURE__ */ React.createElement("div", { style: S.group }, /* @__PURE__ */ React.createElement("div", { style: S.row, onClick: exportExcel }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(52,199,89,.15)" } }, "\u{1F4CA}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, "Esporta CSV + Backup JSON"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#8E8E93", marginTop: 1 } }, txs.length, " transazioni \xB7 include categorie e fissi")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A")), /* @__PURE__ */ React.createElement("label", { style: { ...S.row, cursor: "pointer" } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.rowIcon, background: "rgba(0,122,255,.15)" } }, "\u{1F4E5}"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1C1C1E" } }, "Importa CSV o Backup JSON"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#8E8E93", marginTop: 1 } }, "CSV: transazioni \xB7 JSON: backup completo (categorie + fissi)")), /* @__PURE__ */ React.createElement("div", { style: { color: "#AEAEB2", fontSize: 16 } }, "\u203A"), /* @__PURE__ */ React.createElement("input", { type: "file", accept: ".csv,.txt,.json", style: { display: "none" }, onChange: handleImport })))), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "20px 0 8px", color: "#8E8E93", fontSize: 11 } }, "SuperADWallet \xB7 Dati salvati localmente"), showMacro && /* @__PURE__ */ React.createElement(Sheet, { title: editMacro ? "Modifica macro" : "Nuova macro", onClose: () => setShowMacro(false), onSave: saveMacro }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14, background: "#F2F2F7", borderRadius: 10, padding: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { width: 38, height: 38, borderRadius: 9, background: mform.c + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 } }, mform.i), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 15 } }, mform.n || "Macro categoria")), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Nome"), /* @__PURE__ */ React.createElement(Inp, { type: "text", placeholder: "es. Food and Beverage", value: mform.n, onChange: (e) => setMform((p) => ({ ...p, n: e.target.value })) })), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Emoji"), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 5, marginTop: 6 } }, EMOJIS.map((em) => /* @__PURE__ */ React.createElement("button", { key: em, onClick: () => setMform((p) => ({ ...p, i: em })), style: { width: 36, height: 36, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, cursor: "pointer", border: "none", background: mform.i === em ? "rgba(0,122,255,.15)" : "#F2F2F7" } }, em)))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Colore"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 7, marginTop: 6 } }, CAT_COLORS.map((col) => /* @__PURE__ */ React.createElement("div", { key: col, onClick: () => setMform((p) => ({ ...p, c: col })), style: { width: 28, height: 28, borderRadius: "50%", background: col, cursor: "pointer", border: mform.c === col ? "3px solid #1C1C1E" : "3px solid transparent" } })))), /* @__PURE__ */ React.createElement("button", { onClick: saveMacro, style: { ...S.btn, background: "#007AFF", color: "#fff" } }, editMacro ? "Salva" : "Crea"), editMacro && /* @__PURE__ */ React.createElement("button", { onClick: () => {
+    const n = cats.filter((c) => macroOf(c) === editMacro.id).length;
+    if (window.confirm(n ? n + " categorie finiranno in 'Altro'. Eliminare la macro?" : "Eliminare la macro?")) {
+      onMacroDelete(editMacro.id);
+      setShowMacro(false);
+    }
+  }, style: { ...S.btn, background: "rgba(255,59,48,.1)", color: "#FF3B30", marginTop: 8 } }, "Elimina")), showSheet && /* @__PURE__ */ React.createElement(Sheet, { title: editCat ? "Modifica" : "Nuova Categoria", onClose: () => setShowSheet(false), onSave: save }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14, background: "#F2F2F7", borderRadius: 10, padding: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { width: 38, height: 38, borderRadius: 9, background: form.c + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 } }, form.i), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 15 } }, form.name || "Categoria")), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Nome"), /* @__PURE__ */ React.createElement(Inp, { type: "text", placeholder: "Nome categoria", value: form.name, onChange: (e) => set("name", e.target.value) })), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Emoji"), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 5, marginTop: 6 } }, EMOJIS.map((em) => /* @__PURE__ */ React.createElement("button", { key: em, onClick: () => set("i", em), style: { width: 36, height: 36, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, cursor: "pointer", border: "none", background: form.i === em ? "rgba(0,122,255,.15)" : "rgba(120,120,128,.1)", outline: form.i === em ? "2px solid #007AFF" : "none" } }, em)))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Colore"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 7, marginTop: 6 } }, CAT_COLORS.map((col) => /* @__PURE__ */ React.createElement("div", { key: col, onClick: () => set("c", col), style: { width: 28, height: 28, borderRadius: "50%", background: col, cursor: "pointer", border: form.c === col ? "3px solid #1C1C1E" : "3px solid transparent" } })))), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Lbl, null, "Macro categoria"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 } }, CUR_MACROS.map((mc) => /* @__PURE__ */ React.createElement("button", { key: mc.id, onClick: () => set("m", mc.id), style: { padding: "6px 10px", borderRadius: 16, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: form.m === mc.id ? mc.c : "#F2F2F7", color: form.m === mc.id ? "#fff" : "#3C3C43" } }, mc.i, " ", mc.n)))), /* @__PURE__ */ React.createElement("button", { onClick: save, style: { ...S.btn, background: "#007AFF", color: "#fff" } }, editCat ? "Salva" : "Crea"), editCat && /* @__PURE__ */ React.createElement("button", { onClick: () => {
     onCatDelete(editCat.id);
     setShowSheet(false);
   }, style: { ...S.btn, background: "rgba(255,59,48,.1)", color: "#FF3B30", marginTop: 8 } }, "Elimina")));
@@ -1201,9 +1221,13 @@ function App() {
   const [skipAuth, setSkipAuth] = useState(() => ld("sadw_skip_auth", false));
   const [syncState, setSyncState] = useState("off");
   const [syncMsg, setSyncMsg] = useState("");
+  const [macros, setMacros] = useState(() => ld("sadw_macros1", MACROS));
+  CUR_MACROS = macros;
+  useEffect(() => sv("sadw_macros1", macros), [macros]);
+  const macroSyncRef = useRef(true);
   const stateRef = useRef({});
-  stateRef.current = { tx: txs, cat: cats, rec: recs };
-  const syncedRef = useRef({ tx: /* @__PURE__ */ new Map(), cat: /* @__PURE__ */ new Map(), rec: /* @__PURE__ */ new Map() });
+  stateRef.current = { tx: txs, cat: cats, rec: recs, mac: macros };
+  const syncedRef = useRef({ tx: /* @__PURE__ */ new Map(), cat: /* @__PURE__ */ new Map(), rec: /* @__PURE__ */ new Map(), mac: /* @__PURE__ */ new Map() });
   const readyRef = useRef(false);
   const changeRef = useRef(0);
   const chainRef = useRef(Promise.resolve());
@@ -1253,6 +1277,14 @@ function App() {
     setSyncState("sync");
     try {
       for (const k of KINDS) await pushKind(k, session.user.id);
+      if (macroSyncRef.current) {
+        try {
+          await pushKind("mac", session.user.id);
+        } catch (e) {
+          console.warn("macro sync off", e);
+          macroSyncRef.current = false;
+        }
+      }
       setSyncState("ok");
     } catch (e) {
       console.error("sync push", e);
@@ -1265,23 +1297,43 @@ function App() {
     }
   });
   const toMap = (arr) => new Map(arr.map((o) => [o.id, JSON.stringify(o)]));
+  const fetchMacros = async () => {
+    try {
+      return await fetchKind("mac");
+    } catch (e) {
+      console.warn("macro sync off", e);
+      macroSyncRef.current = false;
+      return null;
+    }
+  };
   const initialSync = () => queue(async () => {
     setSyncState("sync");
     try {
       const [rt, rc, rr] = await Promise.all(KINDS.map(fetchKind));
+      const rm = await fetchMacros();
       const union = (local, remote) => {
         const m = new Map(local.map((o) => [o.id, o]));
         remote.forEach((o) => m.set(o.id, o));
         return [...m.values()];
       };
       const mt = union(stateRef.current.tx, rt), mc = union(stateRef.current.cat, rc), mr = union(stateRef.current.rec, rr);
-      syncedRef.current = { tx: toMap(rt), cat: toMap(rc), rec: toMap(rr) };
-      stateRef.current = { tx: mt, cat: mc, rec: mr };
+      const mm = rm ? union(stateRef.current.mac, rm) : stateRef.current.mac;
+      syncedRef.current = { tx: toMap(rt), cat: toMap(rc), rec: toMap(rr), mac: toMap(rm || []) };
+      stateRef.current = { tx: mt, cat: mc, rec: mr, mac: mm };
       setTxs(mt);
       setCats(mc);
       setRecs(mr);
+      if (rm) setMacros(mm);
       readyRef.current = true;
       for (const k of KINDS) await pushKind(k, session.user.id);
+      if (macroSyncRef.current) {
+        try {
+          await pushKind("mac", session.user.id);
+        } catch (e) {
+          console.warn("macro sync off", e);
+          macroSyncRef.current = false;
+        }
+      }
       setSyncState("ok");
     } catch (e) {
       console.error("sync init", e);
@@ -1289,7 +1341,6 @@ function App() {
         setSyncState("err");
         setSyncMsg(String(e && (e.message || e.details || e.code) || e));
       }
-      ;
     }
   });
   const refreshFromCloud = () => {
@@ -1298,20 +1349,29 @@ function App() {
       setSyncState("sync");
       try {
         for (const k of KINDS) await pushKind(k, session.user.id);
+        if (macroSyncRef.current) {
+          try {
+            await pushKind("mac", session.user.id);
+          } catch (e) {
+            macroSyncRef.current = false;
+          }
+        }
         const v0 = changeRef.current;
         const [rt, rc, rr] = await Promise.all(KINDS.map(fetchKind));
+        const rm = macroSyncRef.current ? await fetchMacros() : null;
         if (changeRef.current !== v0) {
           setSyncState("ok");
           return;
         }
-        const same = (a, b) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
-        const nt = toMap(rt), nc = toMap(rc), nr = toMap(rr);
-        if (!same(nt, syncedRef.current.tx) || !same(nc, syncedRef.current.cat) || !same(nr, syncedRef.current.rec)) {
-          syncedRef.current = { tx: nt, cat: nc, rec: nr };
-          stateRef.current = { tx: rt, cat: rc, rec: rr };
+        const same = (x, y) => x.size === y.size && [...x].every(([k, v]) => y.get(k) === v);
+        const nt = toMap(rt), nc = toMap(rc), nr = toMap(rr), nm = rm ? toMap(rm) : syncedRef.current.mac;
+        if (!same(nt, syncedRef.current.tx) || !same(nc, syncedRef.current.cat) || !same(nr, syncedRef.current.rec) || !same(nm, syncedRef.current.mac)) {
+          syncedRef.current = { tx: nt, cat: nc, rec: nr, mac: nm };
+          stateRef.current = { tx: rt, cat: rc, rec: rr, mac: rm || stateRef.current.mac };
           setTxs(rt);
           setCats(rc);
           setRecs(rr);
+          if (rm && rm.length) setMacros(rm);
         }
         setSyncState("ok");
       } catch (e) {
@@ -1320,7 +1380,6 @@ function App() {
           setSyncState("err");
           setSyncMsg(String(e && (e.message || e.details || e.code) || e));
         }
-        ;
       }
     });
   };
@@ -1337,7 +1396,7 @@ function App() {
       });
     }, 1500);
     return () => clearTimeout(t);
-  }, [txs, cats, recs]);
+  }, [txs, cats, recs, macros]);
   useEffect(() => {
     const onVis = () => {
       if (document.visibilityState === "visible") refreshFromCloud();
@@ -1432,6 +1491,24 @@ function App() {
       return ch ? u : prev;
     });
     sv("sadw_ins_split_v1", true);
+  }, [syncState, session]);
+  useEffect(() => {
+    if (ld("sadw_recs_restore_v1", false)) return;
+    if (sb && session === void 0) return;
+    if (sb && session && syncState !== "ok") return;
+    sv("sadw_recs_restore_v1", true);
+    if (recs.length > 0) return;
+    const R = (id, name, amount, categoryId, startDate) => ({ id: "r_" + id, name, amount, categoryId, frequency: "mensile", startDate, enabled: true });
+    setRecs([
+      R("mutuo", "Mutuo", 657.41, "c-affitto", "2026-12-01"),
+      R("ass_vita", "Assicurazione Vita", 50, "c-ass-vita", "2026-12-01"),
+      R("ass_furto", "Assicurazione Furto", 28, "c-ass-furto", "2026-12-01"),
+      R("ass_casa", "Assicurazione Casa", 21.68, "c-ass-casa", "2026-12-01"),
+      R("sector", "Sector Allarm", 48, "c-abbon", "2026-12-01"),
+      R("internet", "Internet", 31.87, "c-internet", "2026-12-01"),
+      R("netflix", "Netflix", 13.99, "c-stream", "2026-12-01"),
+      R("moto", "Moto", 371.65, "c-auto", "2026-12-16")
+    ]);
   }, [syncState, session]);
   useEffect(() => sv("sadw_cats5", cats), [cats]);
   useEffect(() => sv("sadw_tx5", txs), [txs]);
@@ -1540,7 +1617,7 @@ function App() {
       sv("sadw_tx5", u);
       return u;
     });
-  } }), tab === "rapporti" && /* @__PURE__ */ React.createElement(Rapporti, { txs, cats }), tab === "impostazioni" && /* @__PURE__ */ React.createElement(Impostazioni, { cats, txs, recs, onCatSave: saveCat, onCatDelete: delCat, onImport: importTxs, onImportCats: importCats, onImportRecs: importRecs, onAddRec: () => {
+  } }), tab === "rapporti" && /* @__PURE__ */ React.createElement(Rapporti, { txs, cats }), tab === "impostazioni" && /* @__PURE__ */ React.createElement(Impostazioni, { cats, txs, recs, macros, onMacroSave: (m) => setMacros((prev) => prev.find((x) => x.id === m.id) ? prev.map((x) => x.id === m.id ? m : x) : [...prev, m]), onMacroDelete: (id) => setMacros((prev) => prev.filter((x) => x.id !== id)), onCatSave: saveCat, onCatDelete: delCat, onImport: importTxs, onImportCats: importCats, onImportRecs: importRecs, onAddRec: () => {
     setEditRec(null);
     setShowRec(true);
   }, onEditRec: (r) => {
